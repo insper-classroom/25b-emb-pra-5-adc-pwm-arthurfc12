@@ -25,7 +25,6 @@ typedef struct {
 } read_adc_t;
 
 static QueueHandle_t queueADC;
-static uint16_t ref_x = 2048, ref_y = 2048;
 
 static inline int limit(int v, int lo, int hi) {
     if (v < lo) return lo;
@@ -76,7 +75,7 @@ static uint16_t tweak_read(uint channelint) {
 static void task_x(void *p) {
     const int axis = 1;
     const uint channelint = CHANNEL_X;
-    ref_x = tweak_read(channelint);
+    uint16_t ref_center = tweak_read(channelint);  // was ref_x
 
     int buffer[AVG_WINDOW] = {0};
     int sum = 0, idx = 0, filled = 0;
@@ -93,7 +92,7 @@ static void task_x(void *p) {
         if (filled < AVG_WINDOW) filled++;
 
         int mean = sum / (filled ? filled : 1);
-        int value = -map_adc(mean, ref_x);
+        int value = -map_adc(mean, ref_center);  // pass local
 
         read_adc_t read = { .axis = axis, .value = value };
         xQueueSend(queueADC, &read, 0);
@@ -102,10 +101,11 @@ static void task_x(void *p) {
     }
 }
 
+
 static void task_y(void *p) {
     const int axis = 0;
     const uint channelint = CHANNEL_Y;
-    ref_y = tweak_read(channelint);
+    uint16_t ref_center = tweak_read(channelint);  // was ref_y
 
     int buffer[AVG_WINDOW] = {0};
     int sum = 0, idx = 0, filled = 0;
@@ -122,7 +122,7 @@ static void task_y(void *p) {
         if (filled < AVG_WINDOW) filled++;
 
         int mean = sum / (filled ? filled : 1);
-        int value = map_adc(mean, ref_y);
+        int value = map_adc(mean, ref_center);  // keep Y inverted fix
 
         read_adc_t read = { .axis = axis, .value = value };
         xQueueSend(queueADC, &read, 0);
